@@ -11,7 +11,7 @@ from backend.database import (
     confirmations_collection,
     orders_collection
 )
-
+from mcp.server.transport_security import TransportSecuritySettings
 from backend.routes.restaurants import is_dish_allowed
 from pydantic import AnyHttpUrl
 from mcp.server.auth.settings import AuthSettings
@@ -26,7 +26,20 @@ mcp = FastMCP(
     	resource_server_url=AnyHttpUrl(
         	os.getenv("MCP_RESOURCE_SERVER_URL", "http://127.0.0.1:8000/mcp")
     ),
-    required_scopes=["user"]
+    required_scopes=["user"],
+    transport_security=TransportSecuritySettings(
+    enable_dns_rebinding_protection=True,
+    allowed_hosts=[
+        "twiggy-genie-api-sdta.onrender.com",
+        "localhost",
+        "127.0.0.1"
+    ],
+    allowed_origins=[
+        "https://twiggy-genie-api-sdta.onrender.com",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000"
+    ]
+),
 )
 )
 def get_authenticated_user(ctx: Context):
