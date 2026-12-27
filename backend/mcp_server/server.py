@@ -19,29 +19,38 @@ from backend.mcp_server.auth import TwiggyTokenVerifier
 mcp = FastMCP(
     "Twiggy Genie",
     token_verifier=TwiggyTokenVerifier(),
+
     auth=AuthSettings(
-    	issuer_url=AnyHttpUrl(
-        	os.getenv("MCP_ISSUER_URL", "http://127.0.0.1:8000")
-    	),
-    	resource_server_url=AnyHttpUrl(
-        	os.getenv("MCP_RESOURCE_SERVER_URL", "http://127.0.0.1:8000/mcp")
+        issuer_url=AnyHttpUrl(
+            os.getenv(
+                "MCP_ISSUER_URL",
+                "http://127.0.0.1:8000"
+            )
+        ),
+        resource_server_url=AnyHttpUrl(
+            os.getenv(
+                "MCP_RESOURCE_SERVER_URL",
+                "http://127.0.0.1:8000/mcp"
+            )
+        ),
+        required_scopes=["user"],
     ),
-    required_scopes=["user"],
+
     transport_security=TransportSecuritySettings(
-    enable_dns_rebinding_protection=True,
-    allowed_hosts=[
-        "twiggy-genie-api-sdta.onrender.com",
-        "localhost",
-        "127.0.0.1"
-    ],
-    allowed_origins=[
-        "https://twiggy-genie-api-sdta.onrender.com",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000"
-    ]
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "twiggy-genie-api-sdta.onrender.com",
+            "localhost",
+            "127.0.0.1",
+        ],
+        allowed_origins=[
+            "https://twiggy-genie-api-sdta.onrender.com",
+            "http://localhost:8000",
+            "http://127.0.0.1:8000",
+        ],
+    ),
 ),
-)
-)
+
 def get_authenticated_user(ctx: Context):
     access_token = get_access_token()
 
