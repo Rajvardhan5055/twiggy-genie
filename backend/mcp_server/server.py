@@ -1,6 +1,7 @@
 from mcp.server.fastmcp import FastMCP, Context
 from mcp.server.auth.middleware.auth_context import get_access_token
 import secrets
+import os
 from datetime import datetime, timezone, timedelta
 from backend.database import (
     users_collection,
@@ -19,10 +20,14 @@ mcp = FastMCP(
     "Twiggy Genie",
     token_verifier=TwiggyTokenVerifier(),
     auth=AuthSettings(
-        issuer_url=AnyHttpUrl("http://127.0.0.1:8000"),
-        resource_server_url=AnyHttpUrl("http://127.0.0.1:8000/mcp"),
-        required_scopes=["user"]
-    )
+    	issuer_url=AnyHttpUrl(
+        	os.getenv("MCP_ISSUER_URL", "http://127.0.0.1:8000")
+    	),
+    	resource_server_url=AnyHttpUrl(
+        	os.getenv("MCP_RESOURCE_SERVER_URL", "http://127.0.0.1:8000/mcp")
+    ),
+    required_scopes=["user"]
+)
 )
 def get_authenticated_user(ctx: Context):
     access_token = get_access_token()
