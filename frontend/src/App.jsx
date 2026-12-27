@@ -3,6 +3,7 @@ import { useState } from "react";
 import "./App.css";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
 function App() {
   const [profile, setProfile] = useState({
     diet: "veg",
@@ -12,6 +13,14 @@ function App() {
   });
 
   const [token, setToken] = useState("");
+  const [authMode, setAuthMode] = useState("register");
+
+  const [authForm, setAuthForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+  });
+
   const [restaurants, setRestaurants] = useState([]);
   const [cart, setCart] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -44,51 +53,101 @@ function App() {
     return data;
   }
 
+  // REGISTER / LOGIN
   async function createSession(e) {
     e.preventDefault();
     setLoading(true);
     setMessage("");
 
     try {
-      const response = await fetch(`${API}/api/eval/token`, {
+      const isRegister = authMode === "register";
+
+      const body = isRegister
+        ? {
+            ...authForm,
+            profile: {
+              ...profile,
+              budget: Number(profile.budget),
+              allergens: profile.allergens
+                .split(",")
+                .map((item) => item.trim().toLowerCase())
+                .filter(Boolean),
+            },
+          }
+        : {
+            email: authForm.email,
+            password: authForm.password,
+          };
+
+      const endpoint = isRegister
+        ? "/api/auth/register"
+        : "/api/auth/login";
+
+      const response = await fetch(`${API}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...profile,
-          budget: Number(profile.budget),
-          allergens: profile.allergens
-            .split(",")
-            .map((item) => item.trim().toLowerCase())
-            .filter(Boolean),
-        }),
+        body: JSON.stringify(body),
       });
 
-      const data = await response.json();
+      const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.detail || "Could not create session");
+        throw new Error(result.detail || "Authentication failed");
       }
 
-      setToken(data.access_token);
-      setMessage("Profile created successfully. Loading restaurants...");
+      const accessToken = result.access_token;
+
+      if (!accessToken) {
+        throw new Error("Authentication succeeded but no token was returned.");
+      }
+
+      if (!isRegister) {
+        const profileResponse = await fetch(`${API}/api/me`, {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+
+        const userData = await profileResponse.json();
+
+        if (!profileResponse.ok) {
+          throw new Error(userData.detail || "Could not load profile");
+        }
+
+        setProfile({
+          ...userData.profile,
+          allergens: (userData.profile.allergens || []).join(", "),
+        });
+      }
 
       const restaurantResponse = await fetch(
         `${API}/api/restaurants/search?limit=10`,
         {
           headers: {
-            Authorization: `Bearer ${data.access_token}`,
+            Authorization: `Bearer ${accessToken}`,
           },
         }
       );
 
-      const result = await restaurantResponse.json();
+      const restaurantsData = await restaurantResponse.json();
 
       if (!restaurantResponse.ok) {
-        throw new Error(result.detail || "Restaurant search failed");
+        throw new Error(
+          restaurantsData.detail || "Restaurant search failed"
+        );
       }
 
-      setRestaurants(result.restaurants || []);
-      setMessage(`Welcome! Found ${result.total_restaurants} restaurants.`);
+      setToken(accessToken);
+      setRestaurants(restaurantsData.restaurants || []);
+      setMessage(
+        `Welcome! Found ${restaurantsData.total_restaurants} restaurants.`
+      );
+
+      setAuthForm({
+        name: "",
+        email: "",
+        password: "",
+      });
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -208,7 +267,7 @@ function App() {
     }
   }
 
-  // Send message to the AI agent
+  // AI chat
   async function sendChat(e) {
     e.preventDefault();
 
@@ -284,73 +343,192 @@ function App() {
           </div>
         )}
 
+        {/* LOGIN AND REGISTRATION */}
         {!token ? (
           <section className="panel profile-panel">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">GET STARTED</p>
-                <h2>Set up your food profile</h2>
-                <p>We'll use these preferences to filter dishes.</p>
+                <p className="eyebrow">WELCOME TO TWIGGY GENIE</p>
+
+                <h2>
+                  {authMode === "register"
+                    ? "Create your account"
+                    : "Welcome back"}
+                </h2>
+
+                <p>
+                  {authMode === "register"
+                    ? "Register to start ordering smarter."
+                    : "Login to continue to your food assistant."}
+                </p>
               </div>
 
               <span className="heading-icon">👤</span>
             </div>
 
+            <div className="auth-tabs">
+              <button
+                type="button"
+                className={
+                  authMode === "login"
+                    ? "primary-button"
+                    : "secondary-button"
+                }
+                onClick={() => {
+                  setAuthMode("login");
+                  setMessage("");
+                }}
+              >
+                Login
+              </button>
+
+              <button
+                type="button"
+                className={
+                  authMode === "register"
+                    ? "primary-button"
+                    : "secondary-button"
+                }
+                onClick={() => {
+                  setAuthMode("register");
+                  setMessage("");
+                }}
+              >
+                Register
+              </button>
+            </div>
+
             <form onSubmit={createSession} className="profile-form">
+              {authMode === "register" && (
+                <label>
+                  Full Name
+                  <input
+                    type="text"
+                    placeholder="Enter your name"
+                    value={authForm.name}
+                    onChange={(e) =>
+                      setAuthForm({
+                        ...authForm,
+                        name: e.target.value,
+                      })
+                    }
+                    required
+                  />
+                </label>
+              )}
+
               <label>
-                Your city
+                Email
                 <input
+                  type="email"
+                  placeholder="Enter your email"
+                  value={authForm.email}
+                  onChange={(e) =>
+                    setAuthForm({
+                      ...authForm,
+                      email: e.target.value,
+                    })
+                  }
                   required
-                  placeholder="e.g. Bengaluru"
-                  value={profile.city}
-                  onChange={(e) =>
-                    setProfile({ ...profile, city: e.target.value })
-                  }
                 />
               </label>
 
               <label>
-                Food preference
-                <select
-                  value={profile.diet}
-                  onChange={(e) =>
-                    setProfile({ ...profile, diet: e.target.value })
-                  }
-                >
-                  <option value="veg">Vegetarian</option>
-                  <option value="jain">Jain</option>
-                  <option value="eggetarian">Eggetarian</option>
-                  <option value="nonveg">Non-vegetarian</option>
-                </select>
-              </label>
-
-              <label>
-                Allergens to avoid
+                Password
                 <input
-                  placeholder="e.g. peanut, tree_nut"
-                  value={profile.allergens}
+                  type="password"
+                  placeholder="Minimum 8 characters"
+                  minLength={8}
+                  value={authForm.password}
                   onChange={(e) =>
-                    setProfile({ ...profile, allergens: e.target.value })
+                    setAuthForm({
+                      ...authForm,
+                      password: e.target.value,
+                    })
                   }
-                />
-                <small>Separate multiple allergens with commas.</small>
-              </label>
-
-              <label>
-                Maximum dish budget (₹)
-                <input
-                  type="number"
-                  min="1"
                   required
-                  value={profile.budget}
-                  onChange={(e) =>
-                    setProfile({ ...profile, budget: e.target.value })
-                  }
                 />
               </label>
 
-              <button className="primary-button" disabled={loading}>
-                {loading ? "Creating profile..." : "Create my profile →"}
+              {authMode === "register" && (
+                <>
+                  <label>
+                    Your city
+                    <input
+                      type="text"
+                      placeholder="e.g. Bengaluru"
+                      value={profile.city}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          city: e.target.value,
+                        })
+                      }
+                      required
+                    />
+                  </label>
+
+                  <label>
+                    Food preference
+                    <select
+                      value={profile.diet}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          diet: e.target.value,
+                        })
+                      }
+                    >
+                      <option value="veg">Vegetarian</option>
+                      <option value="jain">Jain</option>
+                      <option value="eggetarian">Eggetarian</option>
+                      <option value="nonveg">Non-vegetarian</option>
+                    </select>
+                  </label>
+
+                  <label>
+                    Allergens to avoid
+                    <input
+                      placeholder="e.g. peanut, tree_nut"
+                      value={profile.allergens}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          allergens: e.target.value,
+                        })
+                      }
+                    />
+                    <small>Separate multiple allergens with commas.</small>
+                  </label>
+
+                  <label>
+                    Maximum dish budget (₹)
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={profile.budget}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          budget: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              )}
+
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={loading}
+              >
+                {loading
+                  ? "Please wait..."
+                  : authMode === "register"
+                  ? "Create Account →"
+                  : "Login →"}
               </button>
             </form>
           </section>
@@ -437,10 +615,7 @@ function App() {
                     View my cart
                   </button>
 
-                  <button
-                    className="secondary-button"
-                    onClick={clearCart}
-                  >
+                  <button className="secondary-button" onClick={clearCart}>
                     Clear cart
                   </button>
                 </div>
@@ -463,7 +638,7 @@ function App() {
                         <strong>
                           {money(
                             item.subtotal ??
-                            Number(item.price) * Number(item.quantity || 1)
+                              Number(item.price) * Number(item.quantity || 1)
                           )}
                         </strong>
                       </div>
@@ -572,7 +747,7 @@ function App() {
               </section>
             )}
 
-            {/* AI CHAT - OUTSIDE CHECKOUT */}
+            {/* AI CHAT */}
             <section className="panel section-block">
               <div className="section-heading">
                 <div>
@@ -626,9 +801,7 @@ function App() {
                   </div>
                 ))}
 
-                {chatLoading && (
-                  <p>Twiggy Genie is thinking...</p>
-                )}
+                {chatLoading && <p>Twiggy Genie is thinking...</p>}
               </div>
 
               <form
