@@ -1,0 +1,13 @@
+{
+    "total_intents": 40,
+    "successful_intents": 40,
+    "failed_intents": 0,
+    "success_rate_percent": 100.0,
+    "constraint_violations": 0,
+    "total_api_calls": 80,
+    "average_api_calls_per_intent": 2.0,
+    "average_latency_seconds": 0.012,
+    "llm_cost": "Not measured",
+    "confirmation_tests": "Not covered",
+    "failures": []
+}
