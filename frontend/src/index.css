@@ -1,15 +1,54 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg: #fbf9f6;
+  --surface: #ffffff;
+  --surface-muted: #f6f2ec;
+  --surface-warm: #fff3eb;
+  --ink: #1b1917;
+  --ink-soft: #57534e;
+  --muted: #78716c;
+  --brand: #e85d2a;
+  --brand-dark: #c94618;
+  --brand-soft: #ffe8de;
+  --border: #ebe5dc;
+  --veg: #15803d;
+  --veg-bg: #dcfce7;
+  --vegan: #047857;
+  --vegan-bg: #d1fae5;
+  --jain: #b45309;
+  --jain-bg: #fef3c7;
+  --egg: #a16207;
+  --egg-bg: #fef9c3;
+  --nonveg: #b91c1c;
+  --nonveg-bg: #fee2e2;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --shadow-sm: 0 2px 10px rgba(27, 25, 23, 0.04);
+  --shadow-md: 0 10px 30px rgba(27, 25, 23, 0.07);
+  --shadow-lg: 0 24px 60px rgba(27, 25, 23, 0.14);
+}
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   min-width: 320px;
-  background: #fcfaf7;
-  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-display {
+  letter-spacing: -0.025em;
 }
 
 button,
@@ -18,7 +57,14 @@ select {
   font-family: inherit;
 }
 
-button:focus-visible {
-  outline: 3px solid rgba(230, 111, 59, 0.35);
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(232, 93, 42, 0.35);
   outline-offset: 2px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
 }

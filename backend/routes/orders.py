@@ -208,10 +208,12 @@ def place_order(
         "user_id": user_id,
         "restaurant_id": confirmation["restaurant_id"],
         "restaurant_name": confirmation["restaurant_name"],
+        "restaurant": confirmation["restaurant_name"],
         "items": confirmation["items"],
         "total": confirmation["total"],
         "status": "PLACED",
-        "created_at": now
+        "created_at": now,
+        "updated_at": now
     }
 
     orders_collection.insert_one(order_data)
@@ -222,9 +224,36 @@ def place_order(
     return {
         "message": "Order placed successfully!",
         "order_id": order_id,
+        "restaurant": confirmation["restaurant_name"],
+        "items": confirmation["items"],
         "total": confirmation["total"],
         "status": "PLACED"
     }
+
+
+@router.get("/api/orders")
+def list_orders(
+    current_user: dict = Depends(get_current_user)
+):
+    user_id = current_user["user_id"]
+    orders = list(
+        orders_collection.find({"user_id": user_id}, {"_id": 0})
+        .sort("created_at", -1)
+        .limit(20)
+    )
+    formatted = [
+        {
+            "order_id": order["order_id"],
+            "restaurant_id": order.get("restaurant_id"),
+            "restaurant": order.get("restaurant_name") or order.get("restaurant"),
+            "items": order.get("items", []),
+            "total": order.get("total", 0),
+            "status": order.get("status", "PLACED"),
+            "created_at": order.get("created_at"),
+        }
+        for order in orders
+    ]
+    return {"orders": formatted}
 
 @router.get("/api/order/{order_id}/track")
 def track_order(
@@ -249,7 +278,7 @@ def track_order(
 
     return {
         "order_id": order["order_id"],
-        "restaurant": order["restaurant_name"],
+        "restaurant": order.get("restaurant_name") or order.get("restaurant"),
         "items": order["items"],
         "total": order["total"],
         "status": order["status"],

@@ -12,7 +12,7 @@ from backend.database import (
     orders_collection
 )
 from mcp.server.transport_security import TransportSecuritySettings
-from backend.routes.restaurants import is_dish_allowed
+from backend.routes.restaurants import is_dish_allowed, resolve_stricter_diet
 from pydantic import AnyHttpUrl
 from mcp.server.auth.settings import AuthSettings
 from backend.mcp_server.auth import TwiggyTokenVerifier
@@ -81,63 +81,81 @@ def get_authenticated_user(ctx: Context):
 
 
 @mcp.tool()
+def get_user_preferences(ctx: Context = None) -> dict:
+    """
+    Get the authenticated user's saved dietary, allergen, city, and budget preferences.
+    """
+    user = get_authenticated_user(ctx)
+    profile = user.get("profile", {})
+    return {
+        "name": user.get("name"),
+        "city": profile.get("city"),
+        "diet": profile.get("diet", "veg"),
+        "allergens": profile.get("allergens", []),
+        "budget": profile.get("budget", 500),
+    }
+
+
+@mcp.tool()
 def search_restaurants(
     limit: int = 10,
     city: str = None,
     diet: str = None,
     max_budget: float = None,
     min_spice_level: int = None,
+    max_prep_minutes: int = None,
+    cuisine: str = None,
+    query: str = None,
+    exclude_allergens: list[str] = None,
     ctx: Context = None
 ) -> dict:
     """
-    Search restaurants using saved user restrictions and optional AI filters.
+    Search open restaurants and eligible dishes using saved user restrictions and optional filters.
     """
     user = get_authenticated_user(ctx)
     profile = user["profile"]
 
-    # Use the requested city, otherwise use the saved profile city.
     search_city = city.strip() if city else profile["city"]
+    effective_diet = resolve_stricter_diet(profile.get("diet", "veg"), diet)
 
-    # Never allow AI filters to weaken saved dietary restrictions.
-    saved_diet = profile.get("diet", "veg").lower()
-    requested_diet = diet.lower() if diet else saved_diet
-
-    diet_priority = {
-        "veg": 1,
-        "eggetarian": 2,
-        "nonveg": 3
-    }
-
-    if saved_diet == "jain":
-        effective_diet = "jain"
-    elif requested_diet == "jain":
-        effective_diet = "jain"
-    elif diet_priority.get(requested_diet, 99) <= diet_priority.get(saved_diet, 99):
-        effective_diet = requested_diet
-    else:
-        effective_diet = saved_diet
-
-    # Never allow the requested budget to exceed the saved budget.
     saved_budget = float(profile.get("budget", 500))
-    effective_budget = saved_budget
+    effective_budget = min(saved_budget, float(max_budget)) if max_budget is not None else saved_budget
 
-    if max_budget is not None:
-        effective_budget = min(saved_budget, float(max_budget))
+    combined_allergens = {
+        str(a).strip().lower()
+        for a in profile.get("allergens", [])
+        if str(a).strip()
+    }
+    if exclude_allergens:
+        combined_allergens.update(
+            str(a).strip().lower()
+            for a in exclude_allergens
+            if str(a).strip()
+        )
 
-    # Build temporary profile for dish filtering.
     effective_profile = {
         **profile,
         "diet": effective_diet,
-        "budget": effective_budget
+        "budget": effective_budget,
+        "allergens": sorted(combined_allergens),
     }
 
-    restaurants = restaurants_collection.find({
+    mongo_query: dict = {
         "city": {
             "$regex": f"^{search_city}$",
             "$options": "i"
         },
         "is_open": True
-    }).limit(min(max(limit, 1), 50))
+    }
+    if cuisine and cuisine.strip():
+        mongo_query["cuisine"] = {
+            "$regex": f"^{cuisine.strip()}$",
+            "$options": "i"
+        }
+
+    restaurants = list(restaurants_collection.find(mongo_query).limit(120))
+    search_term = query.strip().lower() if query else ""
+    safe_limit = min(max(limit, 1), 25)
 
     results = []
 
@@ -146,6 +164,12 @@ def search_restaurants(
             "restaurant_id": restaurant["id"]
         })
 
+        restaurant_matches_query = (
+            not search_term
+            or search_term in restaurant["name"].lower()
+            or search_term in restaurant.get("cuisine", "").lower()
+        )
+
         matching_dishes = []
 
         for dish in dishes:
@@ -153,9 +177,17 @@ def search_restaurants(
                 continue
 
             spice_level = dish.get("spice_level")
-
             if min_spice_level is not None:
                 if spice_level is None or spice_level < min_spice_level:
+                    continue
+
+            prep_minutes = dish.get("prep_minutes")
+            if max_prep_minutes is not None:
+                if prep_minutes is None or prep_minutes > max_prep_minutes:
+                    continue
+
+            if search_term and not restaurant_matches_query:
+                if search_term not in dish["name"].lower():
                     continue
 
             matching_dishes.append({
@@ -163,19 +195,28 @@ def search_restaurants(
                 "name": dish["name"],
                 "price": dish["price"],
                 "veg_type": dish["veg_type"],
+                "jain_friendly": dish.get("jain_friendly", False),
+                "allergens": dish.get("allergens", []),
                 "spice_level": spice_level,
+                "prep_minutes": prep_minutes,
                 "rating": dish.get("rating")
             })
 
         if matching_dishes:
+            matching_dishes.sort(key=lambda d: (-(d.get("rating") or 0), d.get("price", 0)))
             results.append({
                 "restaurant_id": restaurant["id"],
                 "name": restaurant["name"],
                 "city": restaurant["city"],
                 "cuisine": restaurant["cuisine"],
                 "rating": restaurant["rating"],
-                "dishes": matching_dishes
+                "open_hours": restaurant.get("open_hours"),
+                "price_band": restaurant.get("price_band"),
+                "dishes": matching_dishes[:10]
             })
+
+    results.sort(key=lambda r: -(r.get("rating") or 0))
+    results = results[:safe_limit]
 
     return {
         "total_restaurants": len(results),
@@ -183,7 +224,11 @@ def search_restaurants(
             "city": search_city,
             "diet": effective_diet,
             "max_budget": effective_budget,
-            "min_spice_level": min_spice_level
+            "min_spice_level": min_spice_level,
+            "max_prep_minutes": max_prep_minutes,
+            "cuisine": cuisine,
+            "query": query,
+            "allergens_excluded": sorted(combined_allergens),
         },
         "restaurants": results
     }
@@ -229,7 +274,10 @@ def get_menu(ctx: Context, restaurant_id: str) -> dict:
     ]
 
     return {
+        "restaurant_id": restaurant["id"],
         "restaurant": restaurant["name"],
+        "cuisine": restaurant.get("cuisine"),
+        "rating": restaurant.get("rating"),
         "total_dishes": len(matching_dishes),
         "menu": matching_dishes
     }
@@ -526,6 +574,7 @@ def place_order(
         "order_id": order_id,
         "user_id": user_id,
         "restaurant_id": confirmation["restaurant_id"],
+        "restaurant_name": confirmation["restaurant_name"],
         "restaurant": confirmation["restaurant_name"],
         "items": confirmation["items"],
         "total": confirmation["total"],
@@ -566,12 +615,96 @@ def track_order(ctx: Context, order_id: str) -> dict:
 
     return {
         "order_id": order["order_id"],
-        "restaurant": order["restaurant"],
+        "restaurant": order.get("restaurant") or order.get("restaurant_name"),
         "items": order["items"],
         "total": order["total"],
         "status": order["status"],
         "created_at": order["created_at"].isoformat()
     }
+
+
+@mcp.tool()
+def get_order_history(ctx: Context = None, limit: int = 5) -> dict:
+    """
+    Get the authenticated user's recent orders for tracking or personalized recommendations.
+    """
+    user = get_authenticated_user(ctx)
+    user_id = user["user_id"]
+    safe_limit = min(max(limit, 1), 15)
+
+    orders = list(
+        orders_collection.find({"user_id": user_id})
+        .sort("created_at", -1)
+        .limit(safe_limit)
+    )
+
+    history = [
+        {
+            "order_id": order["order_id"],
+            "restaurant_id": order.get("restaurant_id"),
+            "restaurant": order.get("restaurant") or order.get("restaurant_name"),
+            "items": order.get("items", []),
+            "total": order.get("total", 0),
+            "status": order.get("status"),
+            "created_at": order["created_at"].isoformat() if order.get("created_at") else None,
+        }
+        for order in orders
+    ]
+
+    return {
+        "total_orders": len(history),
+        "orders": history,
+    }
+
+
+@mcp.tool()
+def compare_restaurants(
+    restaurant_id_a: str,
+    restaurant_id_b: str,
+    ctx: Context = None
+) -> dict:
+    """
+    Compare two restaurants in the user's city across rating, cuisine, price range, prep time, and eligible dishes.
+    """
+    user = get_authenticated_user(ctx)
+    profile = user["profile"]
+
+    comparisons = []
+    for rid in (restaurant_id_a.strip().upper(), restaurant_id_b.strip().upper()):
+        restaurant = restaurants_collection.find_one({
+            "id": rid,
+            "city": {"$regex": f"^{profile['city']}$", "$options": "i"},
+        })
+        if not restaurant:
+            comparisons.append({"restaurant_id": rid, "error": "Not found in your city"})
+            continue
+
+        dishes = [
+            d for d in dishes_collection.find({"restaurant_id": rid})
+            if is_dish_allowed(d, profile)
+        ]
+        prices = [float(d.get("price", 0)) for d in dishes]
+        preps = [int(d.get("prep_minutes", 0)) for d in dishes if d.get("prep_minutes") is not None]
+        top_dishes = sorted(dishes, key=lambda d: -(d.get("rating") or 0))[:3]
+
+        comparisons.append({
+            "restaurant_id": restaurant["id"],
+            "name": restaurant["name"],
+            "cuisine": restaurant.get("cuisine"),
+            "rating": restaurant.get("rating"),
+            "is_open": restaurant.get("is_open", True),
+            "price_band": restaurant.get("price_band"),
+            "eligible_dish_count": len(dishes),
+            "min_dish_price": min(prices) if prices else None,
+            "max_dish_price": max(prices) if prices else None,
+            "avg_prep_minutes": round(sum(preps) / len(preps), 1) if preps else None,
+            "top_dishes": [
+                {"dish_id": d["id"], "name": d["name"], "price": d["price"], "rating": d.get("rating")}
+                for d in top_dishes
+            ],
+        })
+
+    return {"comparison": comparisons}
 @mcp.tool()
 def cancel_order(ctx: Context, order_id: str) -> dict:
     """

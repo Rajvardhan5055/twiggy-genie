@@ -17,7 +17,7 @@ router = APIRouter()
 security = HTTPBearer()
 
 class UserProfile(BaseModel):
-    diet: Literal["veg", "jain", "eggetarian", "nonveg"]
+    diet: Literal["veg", "vegan", "jain", "eggetarian", "nonveg"]
     allergens: list[str] = Field(default_factory=list)
     city: str = Field(min_length=1)
     budget: float = Field(default=500, gt=0)
@@ -160,4 +160,28 @@ def get_my_profile(current_user: dict = Depends(get_current_user)):
         "name": current_user.get("name"),
         "email": current_user.get("email"),
         "profile": current_user["profile"]
+    }
+
+
+@router.put("/api/me/profile")
+def update_my_profile(
+    profile: UserProfile,
+    current_user: dict = Depends(get_current_user)
+):
+    normalized_profile = profile.model_dump()
+    normalized_profile["allergens"] = [
+        str(a).strip().lower()
+        for a in normalized_profile.get("allergens", [])
+        if str(a).strip()
+    ]
+    normalized_profile["city"] = normalized_profile["city"].strip()
+
+    users_collection.update_one(
+        {"user_id": current_user["user_id"]},
+        {"$set": {"profile": normalized_profile}}
+    )
+
+    return {
+        "message": "Profile updated successfully",
+        "profile": normalized_profile
     }

@@ -136,6 +136,54 @@ def view_cart(
         }
 
     return cart
+class UpdateCartItemRequest(BaseModel):
+    dish_id: str
+    quantity: int = Field(ge=0, le=20)
+
+
+# Update quantity or remove a dish from the user's cart
+@router.patch("/api/cart/item")
+def update_cart_item(
+    request: UpdateCartItemRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    user_id = current_user["user_id"]
+    cart = carts_collection.find_one({"user_id": user_id})
+
+    if not cart or not cart.get("items"):
+        raise HTTPException(status_code=404, detail="Your cart is empty")
+
+    updated_items = []
+    found = False
+    for item in cart["items"]:
+        if item["dish_id"] == request.dish_id:
+            found = True
+            if request.quantity > 0:
+                updated_items.append({**item, "quantity": request.quantity})
+        else:
+            updated_items.append(item)
+
+    if not found:
+        raise HTTPException(status_code=404, detail="Dish not found in cart")
+
+    if not updated_items:
+        carts_collection.delete_one({"user_id": user_id})
+        return {
+            "message": "Item removed and cart is now empty",
+            "cart": {"items": [], "total": 0}
+        }
+
+    cart["items"] = updated_items
+    cart["total"] = sum(item["price"] * item["quantity"] for item in updated_items)
+
+    carts_collection.replace_one({"user_id": user_id}, cart, upsert=True)
+    cart.pop("_id", None)
+    return {
+        "message": "Cart updated successfully",
+        "cart": cart
+    }
+
+
 # Clear the user's cart
 @router.delete("/api/cart")
 def clear_cart(
