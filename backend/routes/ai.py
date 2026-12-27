@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 from backend.routes.auth import get_current_user
 from backend.ai_agent.agent import create_twiggy_agent
-
+import traceback
 router = APIRouter()
 user_agents = {}
 
@@ -37,7 +37,8 @@ async def chat_with_agent(
         return {"reply": reply}
 
     except Exception as error:
-        print("AI chat error:", error)
+        print("AI CHAT FULL TRACEBACK:")
+	traceback.print_exc()
         raise HTTPException(
             status_code=500,
             detail="The AI assistant could not process your request."
