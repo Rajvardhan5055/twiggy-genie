@@ -1,7 +1,7 @@
 
 import re
 import json
-
+Import os
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_core.messages import AIMessage
 
@@ -457,7 +457,10 @@ async def create_twiggy_agent(access_token: str):
     client = MultiServerMCPClient({
         "twiggy": {
             "transport": "streamable_http",
-            "url": "http://127.0.0.1:8000/mcp",
+            "url": os.getenv(
+    	       "MCP_SERVER_URL",
+               "http://127.0.0.1:8000/mcp"
+	    ),
             "headers": {
                 "Authorization": f"Bearer {access_token}"
             }
