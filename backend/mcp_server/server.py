@@ -39,19 +39,61 @@ def get_authenticated_user(ctx: Context):
 
     return user
 
+
 @mcp.tool()
-def search_restaurants(limit: int = 10, ctx: Context = None) -> dict:
+def search_restaurants(
+    limit: int = 10,
+    city: str = None,
+    diet: str = None,
+    max_budget: float = None,
+    min_spice_level: int = None,
+    ctx: Context = None
+) -> dict:
     """
-    Search restaurants and eligible dishes using the user's saved food profile.
+    Search restaurants using saved user restrictions and optional AI filters.
     """
     user = get_authenticated_user(ctx)
     profile = user["profile"]
 
+    # Use the requested city, otherwise use the saved profile city.
+    search_city = city.strip() if city else profile["city"]
 
+    # Never allow AI filters to weaken saved dietary restrictions.
+    saved_diet = profile.get("diet", "veg").lower()
+    requested_diet = diet.lower() if diet else saved_diet
+
+    diet_priority = {
+        "veg": 1,
+        "eggetarian": 2,
+        "nonveg": 3
+    }
+
+    if saved_diet == "jain":
+        effective_diet = "jain"
+    elif requested_diet == "jain":
+        effective_diet = "jain"
+    elif diet_priority.get(requested_diet, 99) <= diet_priority.get(saved_diet, 99):
+        effective_diet = requested_diet
+    else:
+        effective_diet = saved_diet
+
+    # Never allow the requested budget to exceed the saved budget.
+    saved_budget = float(profile.get("budget", 500))
+    effective_budget = saved_budget
+
+    if max_budget is not None:
+        effective_budget = min(saved_budget, float(max_budget))
+
+    # Build temporary profile for dish filtering.
+    effective_profile = {
+        **profile,
+        "diet": effective_diet,
+        "budget": effective_budget
+    }
 
     restaurants = restaurants_collection.find({
         "city": {
-            "$regex": f"^{profile['city']}$",
+            "$regex": f"^{search_city}$",
             "$options": "i"
         },
         "is_open": True
@@ -60,22 +102,30 @@ def search_restaurants(limit: int = 10, ctx: Context = None) -> dict:
     results = []
 
     for restaurant in restaurants:
-
         dishes = dishes_collection.find({
             "restaurant_id": restaurant["id"]
         })
 
-        matching_dishes = [
-            {
+        matching_dishes = []
+
+        for dish in dishes:
+            if not is_dish_allowed(dish, effective_profile):
+                continue
+
+            spice_level = dish.get("spice_level")
+
+            if min_spice_level is not None:
+                if spice_level is None or spice_level < min_spice_level:
+                    continue
+
+            matching_dishes.append({
                 "dish_id": dish["id"],
                 "name": dish["name"],
                 "price": dish["price"],
                 "veg_type": dish["veg_type"],
+                "spice_level": spice_level,
                 "rating": dish.get("rating")
-            }
-            for dish in dishes
-            if is_dish_allowed(dish, profile)
-        ]
+            })
 
         if matching_dishes:
             results.append({
@@ -89,8 +139,15 @@ def search_restaurants(limit: int = 10, ctx: Context = None) -> dict:
 
     return {
         "total_restaurants": len(results),
+        "filters_applied": {
+            "city": search_city,
+            "diet": effective_diet,
+            "max_budget": effective_budget,
+            "min_spice_level": min_spice_level
+        },
         "restaurants": results
     }
+
 @mcp.tool()
 def get_menu(ctx: Context, restaurant_id: str) -> dict:
     """
@@ -255,6 +312,30 @@ def view_cart(ctx: Context) -> dict:
         "item_count": sum(
             item["quantity"] for item in cart["items"]
         )
+    }
+@mcp.tool()
+def clear_cart(ctx: Context) -> dict:
+    """
+    Remove all items from the authenticated user's shopping cart.
+    """
+    user = get_authenticated_user(ctx)
+    user_id = user["user_id"]
+
+    result = carts_collection.delete_one({
+        "user_id": user_id
+    })
+
+    if result.deleted_count == 0:
+        return {
+            "message": "Your cart is already empty",
+            "items": [],
+            "total": 0
+        }
+
+    return {
+        "message": "Your cart has been cleared successfully",
+        "items": [],
+        "total": 0
     }
 @mcp.tool()
 def preview_order(ctx: Context) -> dict:

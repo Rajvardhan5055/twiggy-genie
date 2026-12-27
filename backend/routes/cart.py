@@ -109,7 +109,7 @@ def add_to_cart(
         cart,
         upsert=True
     )
-
+    cart.pop("_id", None)
     return {
         "message": "Dish added to cart successfully",
         "cart": cart
@@ -136,4 +136,18 @@ def view_cart(
         }
 
     return cart
+# Clear the user's cart
+@router.delete("/api/cart")
+def clear_cart(
+    current_user: dict = Depends(get_current_user)
+):
+    user_id = current_user["user_id"]
 
+    result = carts_collection.delete_one({
+        "user_id": user_id
+    })
+
+    return {
+        "message": "Your cart has been cleared successfully.",
+        "cleared": result.deleted_count > 0
+    }

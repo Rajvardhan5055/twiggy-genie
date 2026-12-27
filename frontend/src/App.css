@@ -1,0 +1,410 @@
+#root {
+  min-height: 100vh;
+}
+
+.app {
+  min-height: 100vh;
+  color: #25251f;
+}
+
+.navbar {
+  height: 76px;
+  padding: 0 7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-bottom: 1px solid #eee;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+
+.brand b {
+  color: #e66b37;
+}
+
+.brand-icon {
+  font-size: 27px;
+}
+
+.connection {
+  color: #888;
+  font-size: 13px;
+}
+
+.connection.connected {
+  color: #18834c;
+}
+
+.container {
+  width: min(1120px, 88%);
+  margin: 0 auto;
+}
+
+.hero {
+  min-height: 300px;
+  margin: 38px 0;
+  padding: 42px 55px;
+  border-radius: 24px;
+  background: #fff0e7;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  overflow: hidden;
+}
+
+.eyebrow {
+  color: #df713e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  margin: 0 0 10px;
+}
+
+.hero h1 {
+  font-size: clamp(38px, 5vw, 60px);
+  line-height: 1.05;
+  letter-spacing: -2.5px;
+  margin: 0;
+}
+
+.hero h1 span {
+  color: #df713e;
+}
+
+.hero-text {
+  color: #77716b;
+  max-width: 450px;
+  line-height: 1.7;
+  margin-top: 18px;
+}
+
+.hero-art {
+  font-size: clamp(100px, 16vw, 175px);
+  transform: rotate(-10deg);
+  padding-right: 35px;
+}
+
+.notice {
+  padding: 14px 18px;
+  margin: 20px 0;
+  background: #eef8ef;
+  border: 1px solid #d4ebd6;
+  border-radius: 12px;
+  color: #28633a;
+  font-size: 14px;
+}
+
+.panel {
+  padding: 28px;
+  background: #fff;
+  border: 1px solid #eeeae5;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgba(45, 35, 20, 0.035);
+}
+
+.profile-panel {
+  max-width: 720px;
+  margin: 0 auto 55px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 24px;
+}
+
+.section-heading h2,
+.panel h2 {
+  font-size: 25px;
+  letter-spacing: -0.7px;
+  margin: 0 0 7px;
+}
+
+.section-heading p:not(.eyebrow) {
+  color: #858078;
+  font-size: 14px;
+  margin: 0;
+}
+
+.heading-icon {
+  font-size: 30px;
+}
+
+.profile-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #46433d;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 1px solid #e5e1db;
+  border-radius: 9px;
+  background: #fff;
+  color: #282720;
+  font: inherit;
+  outline: none;
+}
+
+input:focus,
+select:focus {
+  border-color: #e67a48;
+  box-shadow: 0 0 0 3px rgba(230, 122, 72, 0.1);
+}
+
+small {
+  color: #999;
+  font-weight: 400;
+}
+
+.primary-button,
+.secondary-button,
+.danger-button,
+.add-button {
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.primary-button {
+  min-height: 46px;
+  padding: 0 20px;
+  background: #e66f3b;
+  color: white;
+}
+
+.primary-button:hover {
+  background: #ce5c2b;
+  transform: translateY(-1px);
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.profile-form .primary-button {
+  grid-column: 1 / -1;
+}
+
+.secondary-button {
+  padding: 11px 15px;
+  background: #fff0e7;
+  color: #c85d30;
+}
+
+.section-block {
+  margin: 48px 0;
+}
+
+.restaurant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.restaurant-card {
+  padding: 22px;
+  background: white;
+  border: 1px solid #eeeae5;
+  border-radius: 16px;
+}
+
+.restaurant-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.restaurant-emoji {
+  font-size: 35px;
+}
+
+.rating {
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #fff5dc;
+  color: #9b6b13;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.restaurant-card h3 {
+  margin: 12px 0 4px;
+  font-size: 19px;
+}
+
+.muted,
+.dish p {
+  color: #8c8982;
+  font-size: 13px;
+}
+
+.dish-list {
+  margin-top: 17px;
+  border-top: 1px solid #f0eee9;
+}
+
+.dish {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid #f0eee9;
+}
+
+.dish strong {
+  font-size: 13px;
+}
+
+.dish p {
+  margin: 5px 0 0;
+}
+
+.add-button {
+  padding: 8px 12px;
+  color: #d76535;
+  background: #fff0e7;
+  white-space: nowrap;
+}
+
+.add-button:hover {
+  background: #ffe1d0;
+}
+
+.two-column {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.two-column .panel {
+  min-width: 0;
+}
+
+.two-column .primary-button {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.result-box {
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #faf8f5;
+  font-size: 13px;
+}
+
+.result-row,
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eae6df;
+}
+
+.total-row {
+  margin-top: 6px;
+  border: 0;
+  font-size: 16px;
+}
+
+.empty-state {
+  padding: 40px;
+  text-align: center;
+  border: 1px dashed #ddd;
+  border-radius: 14px;
+  color: #888;
+}
+
+.checkout-panel {
+  max-width: 650px;
+  margin: 35px auto;
+}
+
+.checkout-panel .primary-button {
+  width: 100%;
+  margin-top: 18px;
+}
+
+.warning {
+  padding: 12px;
+  border-radius: 9px;
+  background: #fff5dc;
+  color: #855c12;
+  font-size: 13px;
+}
+
+.danger-button {
+  margin-top: 12px;
+  padding: 10px 14px;
+  color: #b43a32;
+  background: #ffeded;
+}
+
+footer {
+  margin-top: 70px;
+  padding: 25px;
+  text-align: center;
+  color: #999;
+  background: #fff;
+  border-top: 1px solid #eee;
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .navbar {
+    padding: 0 6%;
+  }
+
+  .container {
+    width: 92%;
+  }
+
+  .hero {
+    padding: 30px 25px;
+    min-height: 240px;
+  }
+
+  .hero-art {
+    padding: 0;
+    font-size: 75px;
+  }
+
+  .profile-form,
+  .restaurant-grid,
+  .two-column {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    padding: 21px;
+  }
+}
