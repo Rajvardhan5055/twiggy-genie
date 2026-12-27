@@ -6,7 +6,7 @@
     "constraint_violations": 0,
     "total_api_calls": 80,
     "average_api_calls_per_intent": 2.0,
-    "average_latency_seconds": 0.012,
+    "average_latency_seconds": 0.014,
     "llm_cost": "Not measured",
     "confirmation_tests": "Not covered",
     "failures": []
