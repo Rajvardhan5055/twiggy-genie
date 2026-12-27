@@ -454,13 +454,16 @@ class TwiggyAgent:
 # Create authenticated MCP client.
 async def create_twiggy_agent(access_token: str):
 
+    default_port = os.getenv("PORT", "8000")
+    mcp_url = os.getenv(
+        "MCP_SERVER_URL",
+        f"http://127.0.0.1:{default_port}/mcp"
+    )
+
     client = MultiServerMCPClient({
         "twiggy": {
             "transport": "streamable_http",
-            "url": os.getenv(
-    	       "MCP_SERVER_URL",
-               "http://127.0.0.1:8000/mcp"
-	    ),
+            "url": mcp_url,
             "headers": {
                 "Authorization": f"Bearer {access_token}"
             }

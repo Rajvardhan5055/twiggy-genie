@@ -16,6 +16,22 @@ from backend.routes.restaurants import is_dish_allowed
 from pydantic import AnyHttpUrl
 from mcp.server.auth.settings import AuthSettings
 from backend.mcp_server.auth import TwiggyTokenVerifier
+render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+render_url = os.getenv("RENDER_EXTERNAL_URL", "http://127.0.0.1:8000").rstrip("/")
+
+allowed_hosts = [
+    "twiggy-genie-api-sdta.onrender.com",
+    "twiggy-genie-api-sdta.onrender.com:*",
+    "localhost",
+    "localhost:*",
+    "127.0.0.1",
+    "127.0.0.1:*",
+]
+if render_host:
+    for host_entry in (render_host, f"{render_host}:*"):
+        if host_entry not in allowed_hosts:
+            allowed_hosts.append(host_entry)
+
 mcp = FastMCP(
     "Twiggy Genie",
     token_verifier=TwiggyTokenVerifier(),
@@ -24,13 +40,13 @@ mcp = FastMCP(
         issuer_url=AnyHttpUrl(
             os.getenv(
                 "MCP_ISSUER_URL",
-                "http://127.0.0.1:8000"
+                render_url
             )
         ),
         resource_server_url=AnyHttpUrl(
             os.getenv(
                 "MCP_RESOURCE_SERVER_URL",
-                "http://127.0.0.1:8000/mcp"
+                f"{render_url}/mcp"
             )
         ),
         required_scopes=["user"],
@@ -38,18 +54,15 @@ mcp = FastMCP(
 
     transport_security=TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=[
-            "twiggy-genie-api-sdta.onrender.com",
-            "localhost",
-            "127.0.0.1",
-        ],
+        allowed_hosts=allowed_hosts,
         allowed_origins=[
             "https://twiggy-genie-api-sdta.onrender.com",
-            "http://localhost:8000",
-            "http://127.0.0.1:8000",
+            "https://twiggy-genie-rose-eta.vercel.app",
+            "http://localhost:*",
+            "http://127.0.0.1:*",
         ],
     ),
-),
+)
 
 def get_authenticated_user(ctx: Context):
     access_token = get_access_token()

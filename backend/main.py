@@ -1,7 +1,5 @@
-from backend.routes.ai import router as ai_router
 from contextlib import asynccontextmanager
 import asyncio
-from backend.routes.ai import router as ai_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,6 +7,7 @@ from backend.routes.auth import router as auth_router
 from backend.routes.restaurants import router as restaurants_router
 from backend.routes.cart import router as cart_router
 from backend.routes.orders import router as orders_router
+from backend.routes.ai import router as ai_router
 
 from backend.database import check_connection
 from backend.services.order_simulator import update_order_statuses
@@ -75,7 +74,6 @@ app.include_router(auth_router)
 app.include_router(restaurants_router)
 app.include_router(cart_router)
 app.include_router(orders_router)
-app.include_router(ai_router)
 app.include_router(ai_router)
 # Keep MCP mounted after the API routes
 app.mount("/", mcp_http_app)
